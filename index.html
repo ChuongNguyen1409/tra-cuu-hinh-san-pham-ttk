@@ -1518,17 +1518,19 @@
             scoredMatches.sort((a, b) => b.score - a.score);
             const topMatches = scoredMatches.slice(0, 8).map(res => res.item);
 
+            window.currentSuggestionMatches = topMatches;
+
             if (topMatches.length > 0) {
-                suggestionsBox.innerHTML = topMatches.map(match => {
-                    const maSP = match['M\u00E3 S\u1EA3n Ph\u1EA9m'] || match['M\u00E3 s\u1EA3n ph\u1EA9m'] || match['MÃ£ Sáº£n Pháº©m'] || match['MÃ£ sáº£n pháº©m'] || '';
-                    const maSAP = match['M\u00E3 SAP'] || match['M\u00E3 Sap'] || match['MÃ£ SAP'] || match['MÃ£ Sap'] || '';
-                    const tenSP = match['T\u00EAn s\u1EA3n ph\u1EA9m'] || match['T\u00EAn S\u1EA3n Ph\u1EA9m'] || match['TÃªn sáº£n pháº©m'] || match['TÃªn Sáº£n Pháº©m'] || '';
+                suggestionsBox.innerHTML = topMatches.map((match, idx) => {
+                    const maSP = (match['Mã Sản Phẩm'] || match['Mã sản phẩm'] || '').trim();
+                    const maSAP = (match['Mã SAP'] || match['Mã Sap'] || '').trim();
+                    const tenSP = (match['Tên sản phẩm'] || match['Tên Sản Phẩm'] || '').trim();
 
                     const highlightedCode = highlightKeyword(maSP, rawVal);
                     const highlightedName = highlightKeyword(tenSP, rawVal);
 
                     return `
-                        <div class="suggestion-item p-3 hover:bg-blue-50 dark:hover:bg-slate-700/60 cursor-pointer transition flex items-center justify-between gap-3 text-xs sm:text-sm" data-code="${maSP}">
+                        <div class="suggestion-item p-3 hover:bg-blue-50 dark:hover:bg-slate-700/60 cursor-pointer transition flex items-center justify-between gap-3 text-xs sm:text-sm" data-suggestion-index="${idx}">
                             <div class="overflow-hidden">
                                 <span class="font-mono font-bold text-ttk-blue dark:text-sky-400">${highlightedCode}</span>
                                 ${maSAP ? `<span class="text-[11px] text-slate-400 ml-1.5 font-mono">(${maSAP})</span>` : ""}
@@ -1542,11 +1544,20 @@
 
                 // Attach click handlers to suggestions
                 suggestionsBox.querySelectorAll('.suggestion-item').forEach(item => {
-                    item.addEventListener('click', () => {
-                        const code = item.getAttribute('data-code');
-                        searchInput.value = code;
+                    item.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const idx = parseInt(item.getAttribute('data-suggestion-index'), 10);
+                        const match = window.currentSuggestionMatches?.[idx];
+                        if (match) {
+                            const maSP = (match['Mã Sản Phẩm'] || match['Mã sản phẩm'] || '').trim();
+                            const tenSP = (match['Tên sản phẩm'] || match['Tên Sản Phẩm'] || '').trim();
+                            const targetValue = maSP || tenSP;
+                            if (targetValue) {
+                                searchInput.value = targetValue;
+                            }
+                        }
                         suggestionsBox.classList.add('hidden');
-                        if (clearSearchBtn) clearSearchBtn.classList.remove('hidden');
+                        if (clearSearchBtn && searchInput.value.trim()) clearSearchBtn.classList.remove('hidden');
                         searchProduct();
                     });
                 });
@@ -1562,7 +1573,7 @@
 
         // Hide suggestions on outside click
         document.addEventListener('click', (e) => {
-            if (e.target !== searchInput && e.target !== suggestionsBox) {
+            if (e.target !== searchInput && !suggestionsBox?.contains(e.target)) {
                 suggestionsBox?.classList.add('hidden');
             }
         });
